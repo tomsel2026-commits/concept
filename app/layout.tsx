@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Concept",
-  description: "Главная страница проекта Concept",
+  title: "Future Vision TIG",
+  description: "Главная страница проекта Future Vision TIG",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

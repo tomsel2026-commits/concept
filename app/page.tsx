@@ -1,5 +1,7 @@
 "use client";
 
+import { themes, Scene, type Theme } from "./scenery";
+import { Palette, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import {
@@ -35,7 +37,12 @@ const countries = [
 
 type Country = (typeof countries)[number];
 type Panel =
-  "Карта мира" | "Карта тем" | "Карта идей" | "Аккаунты" | "Личная информация";
+  | "Дизайн страницы"
+  | "Карта мира"
+  | "Карта тем"
+  | "Карта идей"
+  | "Аккаунты"
+  | "Личная информация";
 type User = {
   id: string;
   slot: number;
@@ -151,6 +158,20 @@ function Flag({ country }: { country: Country["id"] }) {
 }
 
 export default function Home() {
+  const [theme, setTheme] = useState<Theme>("gothic");
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("concept.theme");
+      if (stored && Object.hasOwn(themes, stored)) setTheme(stored as Theme);
+    } catch {}
+  }, []);
+  function applyTheme(value: Theme) {
+    setTheme(value);
+    try {
+      localStorage.setItem("concept.theme", value);
+    } catch {}
+    dialog.current?.close();
+  }
   const [data, setData] = useState<Data>();
   const [slot, setSlot] = useState(0);
   const [panel, setPanel] = useState<Panel>("Карта мира");
@@ -229,7 +250,8 @@ export default function Home() {
     setNotice("");
     setError("");
     dialog.current?.showModal();
-    if (title === "Карта идей" || !data) void request("load");
+    if (title !== "Дизайн страницы" && (title === "Карта идей" || !data))
+      void request("load");
   }
   function switchUser(u: User) {
     localStorage.setItem("concept.slot", String(u.slot));
@@ -243,24 +265,24 @@ export default function Home() {
   }
 
   return (
-    <>
+    <div className="site" data-theme={theme}>
       <header className="topbar">
         <div className="topbar-inner">
-          <span className="brand">LOGO</span>
-          <nav className="main-nav" aria-label="Главное меню">
-            <a href="./" aria-current="page">
-              Главная
-            </a>
-            <span>Моя страница</span>
-            <span>Сообщения</span>
-            <span>Настройки</span>
-          </nav>
-          <div className="top-tools" aria-hidden="true">
-            <span className="bell">
+          <span className="brand">Future Vision TIG</span>
+          <div className="top-tools">
+            <button
+              className="design"
+              aria-label="Дизайн страницы"
+              aria-haspopup="dialog"
+              onClick={() => open("Дизайн страницы")}
+            >
+              <Palette />
+              <span>Дизайн страницы</span>
+            </button>
+            <span className="bell" aria-hidden="true">
               <Bell />
             </span>
             <Avatar />
-            <ChevronDown />
           </div>
         </div>
       </header>
@@ -322,15 +344,21 @@ export default function Home() {
               Свежие новости
             </h2>
             <ul>
-              {news.map((item) => (
+              {news.map((item, index) => (
                 <li className="news-item" key={item.title}>
-                  <Artwork
-                    x={62}
-                    y={item.y}
-                    width={192}
-                    height={85}
-                    className="news-photo"
-                  />
+                  {theme === "gothic" ? (
+                    <Artwork
+                      x={62}
+                      y={item.y}
+                      width={192}
+                      height={85}
+                      className="news-photo"
+                    />
+                  ) : (
+                    <div className="news-photo">
+                      <Scene theme={theme} detail={index + 1} />
+                    </div>
+                  )}
                   <div className="news-copy">
                     <h3>{item.title}</h3>
                     <p>{item.summary}</p>
@@ -348,13 +376,17 @@ export default function Home() {
 
         <div className="grid min-w-0 content-start gap-5">
           <section className="panel maps" aria-label="Карты проекта">
-            <Artwork
-              x={1287}
-              y={99}
-              width={356}
-              height={346}
-              className="map-art"
-            />
+            {theme === "gothic" ? (
+              <Artwork
+                x={1287}
+                y={99}
+                width={356}
+                height={346}
+                className="map-art"
+              />
+            ) : (
+              <Scene theme={theme} />
+            )}
             <div className="map-list">
               <button
                 className="map-item"
@@ -471,6 +503,28 @@ export default function Home() {
               <X />
             </button>
           </div>
+          {panel === "Дизайн страницы" && (
+            <ul className="theme-list">
+              {(Object.keys(themes) as Theme[]).map((t) => (
+                <li key={t}>
+                  <button
+                    aria-pressed={theme === t}
+                    onClick={() => applyTheme(t)}
+                  >
+                    <span className="sample">
+                      {t === "gothic" ? (
+                        <Artwork x={1287} y={120} width={356} height={220} />
+                      ) : (
+                        <Scene theme={t} />
+                      )}
+                    </span>
+                    <span>{themes[t]}</span>
+                    {theme === t && <Check />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {error && (
             <p role="alert">
               {error}{" "}
@@ -739,6 +793,6 @@ export default function Home() {
           )}
         </div>
       </dialog>
-    </>
+    </div>
   );
 }
