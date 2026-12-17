@@ -1,9 +1,9 @@
 "use client";
 
-import { themes, Scene, type Theme } from "./scenery";
-import { Palette, Check } from "lucide-react";
+import { themes, designs, Gallery, Scene, type Theme } from "./scenery";
+import { Palette } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+
 import {
   BarChart3,
   Bell,
@@ -87,19 +87,16 @@ const news = [
     title: "Обновление платформы",
     summary: "Новые возможности и улучшения.",
     date: "12 дек",
-    y: 559,
   },
   {
     title: "Развитие сообщества",
     summary: "Итоги прошедшего месяца.",
     date: "10 дек",
-    y: 659,
   },
   {
     title: "Планы на будущее",
     summary: "Что мы готовим дальше.",
     date: "5 дек",
-    y: 759,
   },
 ];
 
@@ -108,42 +105,6 @@ const stats = [
   { label: "Публикации", value: "37", Icon: SquareMenu },
   { label: "Комментарии", value: "256", Icon: MessageCircle },
 ];
-
-function Artwork({
-  x,
-  y,
-  width,
-  height,
-  className,
-}: {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  className?: string;
-}) {
-  const crop = {
-    "--crop-ratio": width / height,
-    "--image-width": `${(1672 / width) * 100}%`,
-    "--image-left": `${(-x / width) * 100}%`,
-    "--image-top": `${(-y / height) * 100}%`,
-  } as CSSProperties;
-
-  return (
-    <div
-      className={`artwork ${className || ""}`}
-      style={crop}
-      aria-hidden="true"
-    >
-      {/* The supplied design is the source for the decorative scenes. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/concept-art.png`}
-        alt=""
-      />
-    </div>
-  );
-}
 
 function Avatar() {
   return (
@@ -158,17 +119,35 @@ function Flag({ country }: { country: Country["id"] }) {
 }
 
 export default function Home() {
-  const [theme, setTheme] = useState<Theme>("gothic");
+  const [style, setStyle] = useState<{ theme: Theme; index: number }>({
+    theme: "gothic",
+    index: 0,
+  });
+  const { theme, index: variant } = style;
+  const current = designs[theme][variant];
   useEffect(() => {
     try {
-      const stored = localStorage.getItem("concept.theme");
-      if (stored && Object.hasOwn(themes, stored)) setTheme(stored as Theme);
+      const stored = localStorage.getItem("concept.theme") || "";
+      const [family, version] = stored.split("/");
+      if (Object.hasOwn(themes, family)) {
+        const theme = family as Theme;
+        setStyle({
+          theme,
+          index: Math.max(
+            0,
+            designs[theme].findIndex((d) => d.key === version),
+          ),
+        });
+      }
     } catch {}
   }, []);
-  function applyTheme(value: Theme) {
-    setTheme(value);
+  function applyTheme(theme: Theme, index: number) {
+    setStyle({ theme, index });
     try {
-      localStorage.setItem("concept.theme", value);
+      localStorage.setItem(
+        "concept.theme",
+        theme + "/" + designs[theme][index].key,
+      );
     } catch {}
     dialog.current?.close();
   }
@@ -265,7 +244,13 @@ export default function Home() {
   }
 
   return (
-    <div className="site" data-theme={theme}>
+    <div
+      className="site"
+      data-theme={theme}
+      data-look={current.key}
+      data-dark={current.dark}
+      style={current.css}
+    >
       <header className="topbar">
         <div className="topbar-inner">
           <span className="brand">Future Vision TIG</span>
@@ -277,7 +262,9 @@ export default function Home() {
               onClick={() => open("Дизайн страницы")}
             >
               <Palette />
-              <span>Дизайн страницы</span>
+              <span>
+                Дизайн страницы<small>{current.name}</small>
+              </span>
             </button>
             <span className="bell" aria-hidden="true">
               <Bell />
@@ -346,19 +333,9 @@ export default function Home() {
             <ul>
               {news.map((item, index) => (
                 <li className="news-item" key={item.title}>
-                  {theme === "gothic" ? (
-                    <Artwork
-                      x={62}
-                      y={item.y}
-                      width={192}
-                      height={85}
-                      className="news-photo"
-                    />
-                  ) : (
-                    <div className="news-photo">
-                      <Scene theme={theme} detail={index + 1} />
-                    </div>
-                  )}
+                  <div className="news-photo">
+                    <Scene theme={theme} index={(variant + index + 1) % 4} />
+                  </div>
                   <div className="news-copy">
                     <h3>{item.title}</h3>
                     <p>{item.summary}</p>
@@ -376,17 +353,7 @@ export default function Home() {
 
         <div className="grid min-w-0 content-start gap-5">
           <section className="panel maps" aria-label="Карты проекта">
-            {theme === "gothic" ? (
-              <Artwork
-                x={1287}
-                y={99}
-                width={356}
-                height={346}
-                className="map-art"
-              />
-            ) : (
-              <Scene theme={theme} />
-            )}
+            <Scene theme={theme} index={variant} />
             <div className="map-list">
               <button
                 className="map-item"
@@ -482,7 +449,11 @@ export default function Home() {
 
       <dialog
         ref={dialog}
-        className="country-dialog panel"
+        className={
+          panel === "Дизайн страницы"
+            ? "country-dialog studio"
+            : "country-dialog panel"
+        }
         aria-labelledby="panel-title"
         onCancel={(e) => {
           if (busy) e.preventDefault();
@@ -504,26 +475,7 @@ export default function Home() {
             </button>
           </div>
           {panel === "Дизайн страницы" && (
-            <ul className="theme-list">
-              {(Object.keys(themes) as Theme[]).map((t) => (
-                <li key={t}>
-                  <button
-                    aria-pressed={theme === t}
-                    onClick={() => applyTheme(t)}
-                  >
-                    <span className="sample">
-                      {t === "gothic" ? (
-                        <Artwork x={1287} y={120} width={356} height={220} />
-                      ) : (
-                        <Scene theme={t} />
-                      )}
-                    </span>
-                    <span>{themes[t]}</span>
-                    {theme === t && <Check />}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <Gallery selected={current.key} apply={applyTheme} />
           )}
           {error && (
             <p role="alert">
@@ -796,3 +748,4 @@ export default function Home() {
     </div>
   );
 }
+
