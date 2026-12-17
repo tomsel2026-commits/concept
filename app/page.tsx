@@ -163,6 +163,16 @@ export default function Home() {
   const user = data?.users.find((u) => u.slot === slot);
   const country = countries.find((c) => c.id === user?.country);
   const topic = data?.topics.find((t) => t.id === user?.topic);
+  const [preview, setPreview] = useState<Country>();
+  const viewed = preview ?? country;
+  const ideas =
+    data?.ideas.filter(
+      (i) => i.country === viewed?.id && i.topic === topic?.id,
+    ) ?? [];
+  function viewCountry(c: Country) {
+    setPreview(c.id === country?.id ? undefined : c);
+    dialog.current?.close();
+  }
   const nameOf = (code: string) => countries.find((c) => c.id === code)?.name;
 
   async function request(action: string, fields: Record<string, unknown> = {}) {
@@ -179,17 +189,12 @@ export default function Home() {
         ).join("");
         localStorage.setItem("concept.demo", key);
       }
-      const response = await fetch(
-        process.env.NEXT_PUBLIC_BASE_PATH
-          ? "https://ca055476.tw1.ru/api.php"
-          : "/api.php",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Concept": key },
-          body: JSON.stringify({ action, user: user?.id, ...fields }),
-          signal: AbortSignal.timeout(15000),
-        },
-      );
+      const response = await fetch("/api.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Concept": key },
+        body: JSON.stringify({ action, user: user?.id, ...fields }),
+        signal: AbortSignal.timeout(15000),
+      });
       if (!response.ok) {
         setError(
           response.status === 400
@@ -229,6 +234,7 @@ export default function Home() {
   function switchUser(u: User) {
     localStorage.setItem("concept.slot", String(u.slot));
     setSlot(u.slot);
+    setPreview(undefined);
     setDraft("");
     dialog.current?.close();
   }
@@ -372,7 +378,14 @@ export default function Home() {
               </button>
               <button className="map-item" onClick={() => open("Карта идей")}>
                 <Lightbulb aria-hidden="true" />
-                <span>Карта идей</span>
+                <span>
+                  Карта идей
+                  {preview && (
+                    <small className="block text-base">
+                      {preview.name} · Только просмотр
+                    </small>
+                  )}
+                </span>
                 <ChevronRight aria-hidden="true" />
               </button>
             </div>
@@ -549,25 +562,50 @@ export default function Home() {
               )}
               {panel === "Карта мира" && (
                 <>
-                  <p>
-                    {country
-                      ? "Страна закреплена за профилем. Чтобы публиковать в другой стране, смените тестовый аккаунт."
-                      : "Выберите страну для профиля «Гость». После выбора изменить её нельзя."}
-                  </p>
+                  {country ? (
+                    <>
+                      <p>Моя страна</p>
+                      <ul>
+                        <li>
+                          <button
+                            aria-pressed={!preview}
+                            onClick={() => viewCountry(country)}
+                          >
+                            <Flag country={country.id} />
+                            {country.name}
+                            <MapPin />
+                          </button>
+                        </li>
+                      </ul>
+                      <h3 className="mt-7 mb-3 border-t border-[#ad9d82] pt-4 text-xl font-bold">
+                        Только просмотр
+                      </h3>
+                    </>
+                  ) : (
+                    <p>
+                      Выберите страну для профиля «Гость». После выбора изменить
+                      её нельзя.
+                    </p>
+                  )}
                   <ul>
-                    {countries.map((c) => (
-                      <li key={c.id}>
-                        <button
-                          disabled={!!country}
-                          aria-pressed={country?.id === c.id}
-                          onClick={() => choose("country", { country: c.id })}
-                        >
-                          <Flag country={c.id} />
-                          {c.name}
-                          {country?.id === c.id && <MapPin />}
-                        </button>
-                      </li>
-                    ))}
+                    {countries
+                      .filter((c) => c.id !== country?.id)
+                      .map((c) => (
+                        <li key={c.id}>
+                          <button
+                            aria-pressed={preview?.id === c.id}
+                            onClick={() =>
+                              country
+                                ? viewCountry(c)
+                                : choose("country", { country: c.id })
+                            }
+                          >
+                            <Flag country={c.id} />
+                            {c.name}
+                            {preview?.id === c.id ? "✓" : <ChevronRight />}
+                          </button>
+                        </li>
+                      ))}
                   </ul>
                   {country && (
                     <button
@@ -581,7 +619,10 @@ export default function Home() {
               )}
               {panel === "Карта тем" && (
                 <>
-                  <p>Выберите тему для следующей идеи.</p>
+                  <p>
+                    {viewed && viewed.name + " · "}
+                    {preview ? "Только просмотр" : "Выберите тему"}
+                  </p>
                   <ul>
                     {data.topics.map((t) => (
                       <li key={t.id}>
@@ -601,7 +642,8 @@ export default function Home() {
               {panel === "Карта идей" && (
                 <>
                   <p>
-                    {user.name} · {country?.name || "Страна не выбрана"}
+                    {viewed?.name || "Страна не выбрана"} ·{" "}
+                    {preview ? "Только просмотр" : user.name}
                   </p>
                   {!country ? (
                     <button
@@ -609,6 +651,20 @@ export default function Home() {
                       onClick={() => open("Карта мира")}
                     >
                       Выбрать страну
+                    </button>
+                  ) : !topic ? (
+                    <button
+                      className="publish"
+                      onClick={() => open("Карта тем")}
+                    >
+                      Выбрать тему
+                    </button>
+                  ) : preview ? (
+                    <button
+                      className="underline"
+                      onClick={() => setPreview(undefined)}
+                    >
+                      Вернуться в свою страну · {country.name}
                     </button>
                   ) : (
                     <form
@@ -628,25 +684,7 @@ export default function Home() {
                         }
                       }}
                     >
-                      <label>
-                        Тема
-                        <select
-                          required
-                          value={topic?.id || ""}
-                          onChange={(e) =>
-                            request("topic", { topic: Number(e.target.value) })
-                          }
-                        >
-                          <option value="" disabled>
-                            Выберите тему
-                          </option>
-                          {data.topics.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <strong>{topic.name}</strong>
                       <label>
                         Ваша идея
                         <textarea
@@ -667,10 +705,23 @@ export default function Home() {
                       <span role="status">{notice}</span>
                     </form>
                   )}
-                  <h3 className="mt-5 text-2xl font-bold">
-                    Все идеи · {data.ideas.length}
-                  </h3>
-                  {data.ideas.map((i) => (
+                  {viewed && topic && (
+                    <>
+                      <h3 className="mt-5 text-2xl font-bold">
+                        {topic.name} · {ideas.length}
+                      </h3>
+                      <button
+                        className="underline"
+                        onClick={() => open("Карта тем")}
+                      >
+                        Сменить тему
+                      </button>
+                      {!ideas.length && (
+                        <p>В этой стране по выбранной теме пока нет идей.</p>
+                      )}
+                    </>
+                  )}
+                  {ideas.map((i) => (
                     <article key={i.id}>
                       <strong>
                         <Flag country={i.country} />
