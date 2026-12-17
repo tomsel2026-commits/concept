@@ -298,3 +298,18 @@ button.map-item:focus-visible { outline-color: #fff1ce; }
   .settings { font-size: .72rem; }
 }
 
+.switch {display:inline-grid; vertical-align:middle; place-items:center; border:1px solid #918369; background:#fff7e9; border-radius:50%;width:30px;height:30px}
+.switch:hover,.settings:hover {background:#e4e8d7}
+.country-dialog {width:min(94vw,510px);overflow-y:auto}
+.country-dialog label {display:block;margin:8px 0;font-weight:bold}
+.country-dialog :is(select,input,textarea) {display:block;width:100%;background:#fffaf0;border:1px solid #998765;border-radius:8px;padding:7px 10px;font:normal 1rem/1.35 Georgia,serif}
+.country-dialog article {border-top:1px solid #bba98d;padding-top:12px;margin-top:10px}
+.country-dialog article strong {display:flex;align-items:center;gap:8px}
+.country-dialog article p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35}
+.country-dialog article small {color:#495837;font-size:1rem}
+.publish {background:#2d4028;border-radius:8px;padding:10px 15px;color:#fff9e9;margin:8px 10px 0 0}
+.publish:hover {background:#415438}
+button:disabled {cursor:default;opacity:.6}
+button[aria-pressed=true]:disabled {opacity:1}
+@media(max-width:1200px){.settings span{display:none}.account h1{font-size:clamp(1.15rem,3vw,2rem)}.settings{padding:8px}}
+@media(max-width:500px){.country-dialog-content{padding:15px}.switch{width:23px;height:23px}.account-country{flex-wrap:wrap;font-size:.9rem}}
