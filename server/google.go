@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -19,6 +20,10 @@ import (
 
 const sessionCookie = "tig_session"
 
+const maxFutureSkew = 180 // seconds, only for iat. Never extend expiration.
+var clockSkew = errors.New("clock behind Google")
+var expired = errors.New("expired sign-in")
+var keysUnavailable = errors.New("Google signing keys unavailable")
 var rejected = errors.New("invalid Google credential")
 
 // The public web client ID can be installed without rebuilding the site.
@@ -83,8 +88,14 @@ func verifyGoogle(token, aud, nonce string, keyFor func(string) (*rsa.PublicKey,
 		return empty, rejected
 	}
 	now := time.Now().Unix()
-	if claims.Aud != aud || claims.Azp != "" && claims.Azp != aud || claims.Nonce != nonce || claims.Sub == "" || claims.Exp <= now || claims.Iat > now+60 || claims.Iat < now-660 || !valid(claims.Iss, "accounts.google.com", "https://accounts.google.com") {
+	if claims.Aud != aud || claims.Azp != "" && claims.Azp != aud || claims.Nonce != nonce || claims.Sub == "" || !valid(claims.Iss, "accounts.google.com", "https://accounts.google.com") {
 		return empty, rejected
+	}
+	if claims.Exp <= now || claims.Iat < now-660 {
+		return empty, expired
+	}
+	if claims.Iat > now+maxFutureSkew {
+		return empty, clockSkew
 	}
 	sig, e := decode(parts[2])
 	if e != nil {
@@ -92,7 +103,7 @@ func verifyGoogle(token, aud, nonce string, keyFor func(string) (*rsa.PublicKey,
 	}
 	key, e := keyFor(header.Kid)
 	if e != nil {
-		return empty, e
+		return empty, keysUnavailable
 	}
 	hash := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
 	if rsa.VerifyPKCS1v15(key, crypto.SHA256, hash[:], sig) != nil {
@@ -136,7 +147,17 @@ func auth(w http.ResponseWriter, r *http.Request) {
 		}
 		claims, e := verifyGoogle(input.Credential, clientID(), nonce.Value, googleKey)
 		if e != nil {
-			w.WriteHeader(401)
+			log.Printf("Google sign-in: %v", e)
+			switch e {
+			case clockSkew:
+				http.Error(w, "clock", 401)
+			case expired:
+				http.Error(w, "expired", 401)
+			case keysUnavailable:
+				http.Error(w, "keys", 503)
+			default:
+				http.Error(w, "invalid", 401)
+			}
 			return
 		}
 		name := strings.TrimSpace(claims.Name)

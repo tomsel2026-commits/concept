@@ -21,8 +21,9 @@ func TestGoogleCredential(t *testing.T) {
 	keys := func(kid string) (*rsa.PublicKey, error) { return &key.PublicKey, nil }
 	encode := base64.RawURLEncoding.EncodeToString
 	now := time.Now().Unix()
+	issued := now
 	token := func(exp int64) string {
-		payload, _ := json.Marshal(map[string]any{"iss": "https://accounts.google.com", "aud": "client", "sub": "123", "nonce": "once", "iat": now, "exp": exp})
+		payload, _ := json.Marshal(map[string]any{"iss": "https://accounts.google.com", "aud": "client", "sub": "123", "nonce": "once", "iat": issued, "exp": exp})
 		msg := encode([]byte(`{"alg":"RS256","kid":"test"}`)) + "." + encode(payload)
 		h := sha256.Sum256([]byte(msg))
 		sig, e := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, h[:])
@@ -35,6 +36,15 @@ func TestGoogleCredential(t *testing.T) {
 	if claims, err := verifyGoogle(validToken, "client", "once", keys); err != nil || claims.Sub != "123" {
 		t.Fatal("valid credential rejected")
 	}
+	issued = now + 83
+	if _, err := verifyGoogle(token(now+3600), "client", "once", keys); err != nil {
+		t.Fatal("83-second clock offset rejected", err)
+	}
+	issued = now + 300
+	if _, err := verifyGoogle(token(now+3600), "client", "once", keys); err != clockSkew {
+		t.Fatal("excessive clock offset accepted")
+	}
+	issued = now
 	for _, bad := range [][3]string{{validToken, "other", "once"}, {validToken, "client", "other"}, {token(now - 10), "client", "once"}, {validToken + "a", "client", "once"}} {
 		if _, err := verifyGoogle(bad[0], bad[1], bad[2], keys); err == nil {
 			t.Fatal("accepted invalid credential")
