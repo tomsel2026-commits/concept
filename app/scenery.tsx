@@ -2,11 +2,11 @@ import { type CSSProperties } from "react";
 import { Check, Castle, Cog, Star, Mountain, Orbit } from "lucide-react";
 
 export const themes = {
-  gothic: "Готический",
-  london: "Британский индустриальный",
-  soviet: "Советский",
-  america: "Американский",
-  orbit: "Космический футуризм",
+  gothic: "Gothic",
+  london: "British Industrial",
+  soviet: "Soviet",
+  america: "American",
+  orbit: "Space Age",
 };
 export type Theme = keyof typeof themes;
 const symbols = {
@@ -57,7 +57,7 @@ export const designs: Record<Theme, Finish[]> = {
   gothic: [
     finish(
       "keep",
-      "Цитадель",
+      "Citadel",
       "d9c7a8 292517 f6ead5 332212 77421a a88658 f7cf8a",
       classic,
       "17px",
@@ -65,7 +65,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "luna",
-      "Ноктюрн",
+      "Nocturne",
       "090f20 0c1325 19283d e4efff b6d9ff 526781 d3e6ff",
       "Cambria,serif",
       "22px 4px",
@@ -74,7 +74,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "rose",
-      "Витраж",
+      "Stained Glass",
       "210b15 320f1c 451927 ffeccc f8c77a 986338 ffce81",
       book,
       "4px",
@@ -83,7 +83,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "ivy",
-      "Аббатство",
+      "Abbey",
       "b2c6aa 193d2d f0f3df 223529 275e41 799473 e2cd92",
       "Constantia, Georgia, serif",
       "32px 5px",
@@ -93,7 +93,7 @@ export const designs: Record<Theme, Finish[]> = {
   london: [
     finish(
       "thames",
-      "Темза",
+      "Thames",
       "9e815e 382e24 f1e0bd 3c2b1c 7c4119 94744d f6cf8b",
       "Cambria, Georgia,serif",
       "3px",
@@ -101,7 +101,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "express",
-      "Экспресс",
+      "Express",
       "102623 082522 123d36 fff2d2 f5ca72 a18c5c f9d98e",
       classic,
       "12px",
@@ -110,7 +110,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "brass",
-      "Часовщик",
+      "Clockmaker",
       "20120f 201512 39241e ffebca f9b672 996747 ffd091",
       book,
       "8px",
@@ -119,7 +119,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "harbour",
-      "Верфь",
+      "Shipyard",
       "b6c7ce 1d384b e8f0ee 193348 205a7b 7491a0 dae8e7",
       "'Book Antiqua',Georgia,serif",
       "0px",
@@ -129,7 +129,7 @@ export const designs: Record<Theme, Finish[]> = {
   soviet: [
     finish(
       "launch",
-      "Старт",
+      "Launch",
       "e7d8b7 b72b1b f8efd8 202634 ad261b 292933 fde1a4",
       "Impact, 'Arial Narrow', sans-serif",
       "0px",
@@ -137,7 +137,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "metro",
-      "Метро",
+      "Metro",
       "26433a 103b32 f4e9d0 27392f 85511a b3894e ffdb86",
       "'Times New Roman',serif",
       "4px",
@@ -145,7 +145,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "coast",
-      "Ривьера",
+      "Riviera",
       "b9dfeb 086486 fff5dd 103f56 a83726 548999 fff2ca",
       "Georgia,serif",
       "22px",
@@ -153,7 +153,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "polar",
-      "Арктика",
+      "Arctic",
       "071b28 0a2937 103449 ecffff 77efd7 38768a 96ffdf",
       narrow,
       "3px",
@@ -164,7 +164,7 @@ export const designs: Record<Theme, Finish[]> = {
   america: [
     finish(
       "route",
-      "Трасса 66",
+      "Route 66",
       "c2e5d8 15525c fff7df 173b47 a02c1c 277179 ffe8ac",
       book,
       "18px",
@@ -172,7 +172,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "deco",
-      "Манхэттен",
+      "Manhattan",
       "11141b 111620 1c2029 fdecd2 efc583 977e55 ffd893",
       "'Century Gothic',sans-serif",
       "1px",
@@ -181,7 +181,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "diner",
-      "Майами",
+      "Miami",
       "250c35 1e0e3c 341843 fff1fd 75fcfa b53b88 ff93dc",
       "'Trebuchet MS',sans-serif",
       "26px",
@@ -190,7 +190,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "park",
-      "Йосемити",
+      "Yosemite",
       "d6ceb0 213c30 f4edd6 223b2e 824120 75836a ffce86",
       "'Bookman Old Style', Georgia, serif",
       "8px",
@@ -200,7 +200,7 @@ export const designs: Record<Theme, Finish[]> = {
   orbit: [
     finish(
       "nebula",
-      "Орбита",
+      "Orbit",
       "060c24 0b1230 131e42 f1f6ff 70ebff 4669a2 81f4ff",
       tech,
       "16px",
@@ -209,7 +209,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "cloud",
-      "Элизиум",
+      "Elysium",
       "cae4f2 214862 f6fcff 14354e 086082 98bfd3 d7fbff",
       round,
       "30px",
@@ -217,7 +217,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "mars",
-      "Марс",
+      "Mars",
       "221617 271817 352527 fff0db ffaa64 8e5940 ff9e55",
       narrow,
       "4px",
@@ -226,7 +226,7 @@ export const designs: Record<Theme, Finish[]> = {
     ),
     finish(
       "horizon",
-      "Горизонт",
+      "Horizon",
       "080609 0b090c 19161a fff4de f9c584 67533f ffe2a8",
       "'Segoe UI', sans-serif",
       "24px",
@@ -273,7 +273,7 @@ export function Gallery({
               <Symbol aria-hidden="true" />
               <span>
                 {themes[t]}
-                {t === "london" && <small>XIX век</small>}
+                {t === "london" && <small>19th century</small>}
               </span>
             </h3>
             <div className="options">

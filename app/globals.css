@@ -1854,3 +1854,9 @@ button[aria-pressed="true"]:disabled {
     font-size: 14px;
   }
 }
+.account h1 { overflow-wrap: anywhere; }
+.settings.register { font-weight: 600; padding: .55em .95em; cursor: pointer; }
+.google-register { padding: 1.25rem 0; text-align: center; }
+.google-register h3 { font-size: 1.6rem; font-weight: bold; }
+.google-register p { max-width: 38ch; margin: 1rem auto; line-height: 1.5; }
+.google-register > div { display: flex; justify-content: center; }

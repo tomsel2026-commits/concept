@@ -1,5 +1,6 @@
 "use client";
 
+import GoogleRegister from "./GoogleRegister";
 import { themes, designs, Gallery, Scene, type Theme } from "./scenery";
 import { ThumbsUp, ThumbsDown, Palette } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -29,20 +30,21 @@ import {
 } from "lucide-react";
 
 const countries = [
-  { id: "us", name: "США" },
-  { id: "de", name: "Германия" },
-  { id: "jp", name: "Япония" },
-  { id: "gp", name: "Гваделупа" },
+  { id: "us", name: "United States" },
+  { id: "de", name: "Germany" },
+  { id: "jp", name: "Japan" },
+  { id: "gp", name: "Guadeloupe" },
 ] as const;
 
 type Country = (typeof countries)[number];
 type Panel =
-  | "Дизайн страницы"
-  | "Карта мира"
-  | "Карта тем"
-  | "Карта идей"
-  | "Аккаунты"
-  | "Личная информация";
+  | "Page Design"
+  | "World Map"
+  | "Topic Map"
+  | "Idea Map"
+  | "Register"
+  | "Accounts"
+  | "Personal Information";
 type User = {
   votes: Record<string, 1 | -1>;
   id: string;
@@ -71,42 +73,42 @@ type Data = {
   }[];
 };
 const details = {
-  gender: "Пол",
-  education: "Образование",
-  race: "Раса",
-  occupation: "Основная деятельность",
+  gender: "Gender",
+  education: "Education",
+  race: "Race",
+  occupation: "Occupation",
 } as const;
 
 const activities = [
-  { label: "Публикации", Icon: Pencil },
-  { label: "Комментарии", Icon: MessageCircle },
-  { label: "Закладки", Icon: Bookmark },
-  { label: "Оценки", Icon: Heart },
-  { label: "История", Icon: History },
+  { label: "Posts", Icon: Pencil },
+  { label: "Comments", Icon: MessageCircle },
+  { label: "Bookmarks", Icon: Bookmark },
+  { label: "Ratings", Icon: Heart },
+  { label: "History", Icon: History },
 ];
 
 const news = [
   {
-    title: "Обновление платформы",
-    summary: "Новые возможности и улучшения.",
-    date: "12 дек",
+    title: "Platform Update",
+    summary: "New features and improvements.",
+    date: "Dec 12",
   },
   {
-    title: "Развитие сообщества",
-    summary: "Итоги прошедшего месяца.",
-    date: "10 дек",
+    title: "Community Growth",
+    summary: "Highlights from the past month.",
+    date: "Dec 10",
   },
   {
-    title: "Планы на будущее",
-    summary: "Что мы готовим дальше.",
-    date: "5 дек",
+    title: "Coming Soon",
+    summary: "What we’re working on next.",
+    date: "Dec 5",
   },
 ];
 
 const stats = [
-  { label: "Подписчики", value: "1 248", Icon: Users },
-  { label: "Публикации", value: "37", Icon: SquareMenu },
-  { label: "Комментарии", value: "256", Icon: MessageCircle },
+  { label: "Followers", value: "1,248", Icon: Users },
+  { label: "Posts", value: "37", Icon: SquareMenu },
+  { label: "Comments", value: "256", Icon: MessageCircle },
 ];
 
 function Avatar() {
@@ -156,16 +158,19 @@ export default function Home() {
   }
   const [data, setData] = useState<Data>();
   const [slot, setSlot] = useState(0);
-  const [panel, setPanel] = useState<Panel>("Карта мира");
+  const [panel, setPanel] = useState<Panel>("World Map");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const lock = useRef(false);
-  const user = data?.users.find((u) => u.slot === slot);
-  const country = countries.find((c) => c.id === user?.country);
-  const topic = data?.topics.find((t) => t.id === user?.topic);
+  const member = data?.users.find((u) => u.slot === 8);
+  const user = member ?? data?.users.find((u) => u.slot === slot);
+  const guest = !user?.slot;
+  const [guestTopic, setGuestTopic] = useState<number>();
+  const country = countries.find((c) => !guest && c.id === user?.country);
+  const topic = data?.topics.find((t) => t.id === (guest ? guestTopic : user?.topic));
   const [preview, setPreview] = useState<Country>();
   const viewed = preview ?? country;
   const ideas =
@@ -201,17 +206,18 @@ export default function Home() {
       if (!response.ok) {
         setError(
           response.status === 400
-            ? "Проверьте страну и тему. Обновите данные перед повторной попыткой."
-            : "Сервер временно недоступен.",
+            ? "Check your country and topic, then try again."
+            : "Server temporarily unavailable.",
         );
         return false;
       }
       const next: Data = await response.json();
+      if (!next.users.some(u => u.slot === slot)) setSlot(0);
       setData(next);
       return true;
     } catch {
       setError(
-        "Не удалось загрузить данные. Проверьте связь с сервером и доступ к памяти браузера.",
+        "Could not load data. Check your connection and browser storage.",
       );
       return false;
     } finally {
@@ -221,9 +227,6 @@ export default function Home() {
   }
 
   useEffect(() => {
-    try {
-      setSlot(Number(localStorage.getItem("concept.slot")) || 0);
-    } catch {}
     void request("load");
   }, []);
 
@@ -232,11 +235,11 @@ export default function Home() {
     setNotice("");
     setError("");
     dialog.current?.showModal();
-    if (title !== "Дизайн страницы" && (title === "Карта идей" || !data))
+    if (title !== "Page Design" && (title === "Idea Map" || !data))
       void request("load");
   }
   function switchUser(u: User) {
-    localStorage.setItem("concept.slot", String(u.slot));
+    setGuestTopic(undefined);
     setSlot(u.slot);
     setPreview(undefined);
     setDraft("");
@@ -260,13 +263,13 @@ export default function Home() {
           <div className="top-tools">
             <button
               className="design"
-              aria-label="Дизайн страницы"
+              aria-label="Page Design"
               aria-haspopup="dialog"
-              onClick={() => open("Дизайн страницы")}
+              onClick={() => open("Page Design")}
             >
               <Palette />
               <span>
-                Дизайн страницы<small>{current.name}</small>
+                Page Design<small>{current.name}</small>
               </span>
             </button>
             <span className="bell" aria-hidden="true">
@@ -284,17 +287,17 @@ export default function Home() {
               <Avatar />
               <div className="min-w-0">
                 <h1 id="account-heading">
-                  Мой аккаунт{" "}
+                  {user?.name ?? "Guest"}{" "}
                   <button
                     className="switch"
-                    aria-label="Сменить аккаунт"
-                    onClick={() => open("Аккаунты")}
+                    aria-label="Switch account"
+                    onClick={() => open("Accounts")}
                   >
                     <ChevronDown />
                   </button>
                 </h1>
                 <p className="account-country" aria-live="polite">
-                  {user?.name}{" "}
+                  
                   {country && (
                     <>
                       <Flag country={country.id} />
@@ -303,22 +306,24 @@ export default function Home() {
                   )}
                 </p>
               </div>
-              <button
+              {guest ? (
+                <button className="settings register" aria-haspopup="dialog" onClick={() => open("Register")}>Register</button>
+              ) : <button
                 className="settings"
-                aria-label="Личная информация"
-                onClick={() => open("Личная информация")}
+                aria-label="Personal Information"
+                onClick={() => open("Personal Information")}
               >
                 <Settings />
-                <span>Настройки</span>
-              </button>
+                <span>Settings</span>
+              </button>}
             </div>
             {error && !dialog.current?.open && (
               <button className="underline" onClick={() => request("load")}>
-                Ошибка загрузки · Повторить
+                Failed to load · Retry
               </button>
             )}
-            <h2 className="activity-heading">Моя активность</h2>
-            <ul className="activity-list" aria-label="Моя активность">
+            <h2 className="activity-heading">My Activity</h2>
+            <ul className="activity-list" aria-label="My Activity">
               {activities.map(({ label, Icon }) => (
                 <li key={label}>
                   <Icon aria-hidden="true" />
@@ -331,7 +336,7 @@ export default function Home() {
           <section className="panel news" aria-labelledby="news-heading">
             <h2 className="section-heading" id="news-heading">
               <Newspaper />
-              Свежие новости
+              Latest News
             </h2>
             <ul>
               {news.map((item, index) => (
@@ -349,42 +354,42 @@ export default function Home() {
               ))}
             </ul>
             <span className="all-news">
-              Все новости <ChevronRight aria-hidden="true" />
+              All news <ChevronRight aria-hidden="true" />
             </span>
           </section>
         </div>
 
         <div className="grid min-w-0 content-start gap-5">
-          <section className="panel maps" aria-label="Карты проекта">
+          <section className="panel maps" aria-label="Explore">
             <Scene theme={theme} index={variant} />
             <div className="map-list">
               <button
                 className="map-item"
                 type="button"
                 aria-haspopup="dialog"
-                onClick={() => open("Карта мира")}
+                onClick={() => open("World Map")}
               >
                 <MapIcon aria-hidden="true" />
-                <span>Карта мира</span>
+                <span>World Map</span>
                 <ChevronRight aria-hidden="true" />
               </button>
-              <button className="map-item" onClick={() => open("Карта тем")}>
+              <button className="map-item" onClick={() => open("Topic Map")}>
                 <Layers aria-hidden="true" />
                 <span>
-                  Карта тем
+                  Topic Map
                   {topic && (
                     <small className="block text-base">{topic.name}</small>
                   )}
                 </span>
                 <ChevronRight aria-hidden="true" />
               </button>
-              <button className="map-item" onClick={() => open("Карта идей")}>
+              <button className="map-item" onClick={() => open("Idea Map")}>
                 <Lightbulb aria-hidden="true" />
                 <span>
-                  Карта идей
+                  Idea Map
                   {preview && (
                     <small className="block text-base">
-                      {preview.name} · Только просмотр
+                      {preview.name} · View only
                     </small>
                   )}
                 </span>
@@ -396,7 +401,7 @@ export default function Home() {
           <section className="panel stats" aria-labelledby="stats-heading">
             <h2 className="section-heading" id="stats-heading">
               <BarChart3 />
-              Где я сейчас
+              My Stats
             </h2>
             <div className="stats-content">
               <dl>
@@ -424,7 +429,7 @@ export default function Home() {
           >
             <h2 className="section-heading" id="contacts-heading">
               <Share2 />
-              Контакты
+              Contacts
             </h2>
             <ul>
               <li>
@@ -453,11 +458,12 @@ export default function Home() {
       <dialog
         ref={dialog}
         className={
-          panel === "Дизайн страницы"
+          panel === "Page Design"
             ? "country-dialog studio"
             : "country-dialog panel"
         }
         aria-labelledby="panel-title"
+        onClose={() => {if (panel === "Register") setPanel("World Map")}}
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
@@ -471,29 +477,39 @@ export default function Home() {
             <button
               disabled={busy}
               type="button"
-              aria-label="Закрыть"
+              aria-label="Close"
               onClick={() => dialog.current?.close()}
             >
               <X />
             </button>
           </div>
-          {panel === "Дизайн страницы" && (
+          {panel === "Page Design" && (
             <Gallery selected={current.key} apply={applyTheme} />
           )}
+          {panel === "Register" && <GoogleRegister />}
           {error && (
             <p role="alert">
               {error}{" "}
               <button className="underline" onClick={() => request("load")}>
-                Обновить
+                Refresh
               </button>
             </p>
           )}
-          {busy && <span role="status">Подождите…</span>}
+          {busy && <span role="status">Please wait…</span>}
           {user && data && (
             <fieldset disabled={busy} className="min-w-0">
-              {panel === "Аккаунты" && (
+              {panel === "Accounts" && member && (
+                <button className="publish" onClick={async () => {
+                  try {
+                    const res = await fetch("/auth/logout", {method:"POST",headers:{"X-TIG":"1"}});
+                    if (!res.ok) throw Error();
+                    location.reload();
+                  } catch {setError("Sign out failed. Please try again.")}
+                }}>Sign out</button>
+              )}
+              {panel === "Accounts" && !member && (
                 <>
-                  <p>Тестовые профили этого браузера</p>
+                  <p>Demo profiles on this browser</p>
                   <ul>
                     {data.users.map((u) => (
                       <li key={u.id}>
@@ -508,7 +524,7 @@ export default function Home() {
                           )}
                           {u.name}
                           <small>
-                            {u.country ? nameOf(u.country) : "Без страны"}
+                            {u.country ? nameOf(u.country) : "No country"}
                           </small>
                         </button>
                       </li>
@@ -516,7 +532,7 @@ export default function Home() {
                   </ul>
                 </>
               )}
-              {panel === "Личная информация" && (
+              {panel === "Personal Information" && (
                 <form
                   key={user.id}
                   onSubmit={(e) => {
@@ -532,20 +548,19 @@ export default function Home() {
                     {user.name} · ID {user.id.slice(0, 8)}-{user.slot}
                   </p>
                   <p>
-                    Все поля необязательны. Для теста используйте вымышленные
-                    данные.
+                    All fields are optional.
                   </p>
                   <label>
-                    Источник регистрации
-                    <select name="provider" defaultValue={user.provider || ""}>
-                      <option value="">Не указан</option>
+                    Registration method
+                    {member ? <strong>Google Account</strong> : <select name="provider" defaultValue={user.provider || ""}>
+                      <option value="">Not specified</option>
                       {["Gmail", "X", "Instagram", "Telegram"].map((p) => (
                         <option key={p}>{p}</option>
                       ))}
-                    </select>
+                    </select>}
                   </label>
                   <label>
-                    Возраст
+                    Age
                     <input
                       type="number"
                       name="age"
@@ -566,14 +581,14 @@ export default function Home() {
                       </label>
                     ),
                   )}
-                  <button className="publish">Сохранить</button>
+                  <button className="publish">Save</button>
                 </form>
               )}
-              {panel === "Карта мира" && (
+              {panel === "World Map" && (
                 <>
                   {country ? (
                     <>
-                      <p>Моя страна</p>
+                      <p>My country</p>
                       <ul>
                         <li>
                           <button
@@ -587,13 +602,12 @@ export default function Home() {
                         </li>
                       </ul>
                       <h3 className="mt-7 mb-3 border-t border-[#ad9d82] pt-4 text-xl font-bold">
-                        Только просмотр
+                        View only
                       </h3>
                     </>
                   ) : (
                     <p>
-                      Выберите страну для профиля «Гость». После выбора изменить
-                      её нельзя.
+                      {guest ? "Browse ideas by country. Guests can only view ideas." : "Choose your home country. You cannot change it later."}
                     </p>
                   )}
                   <ul>
@@ -604,7 +618,7 @@ export default function Home() {
                           <button
                             aria-pressed={preview?.id === c.id}
                             onClick={() =>
-                              country
+                              country || guest
                                 ? viewCountry(c)
                                 : choose("country", { country: c.id })
                             }
@@ -619,61 +633,63 @@ export default function Home() {
                   {country && (
                     <button
                       className="publish"
-                      onClick={() => open("Аккаунты")}
+                      onClick={() => open("Accounts")}
                     >
-                      Сменить аккаунт
+                      Switch account
                     </button>
                   )}
                 </>
               )}
-              {panel === "Карта тем" && (
+              {panel === "Topic Map" && (
                 <>
                   <p>
                     {viewed && viewed.name + " · "}
-                    {preview ? "Только просмотр" : "Выберите тему"}
+                    {preview ? "View only" : "Choose a topic"}
                   </p>
                   <ul>
                     {data.topics.map((t) => (
                       <li key={t.id}>
                         <button
-                          aria-pressed={user.topic === t.id}
-                          onClick={() => choose("topic", { topic: t.id })}
+                          aria-pressed={topic?.id === t.id}
+                          onClick={() => {if (guest) {setGuestTopic(t.id);dialog.current?.close()} else void choose("topic", { topic: t.id })}}
                         >
                           <Layers />
                           {t.name}
-                          {user.topic === t.id && "✓"}
+                          {topic?.id === t.id && "✓"}
                         </button>
                       </li>
                     ))}
                   </ul>
                 </>
               )}
-              {panel === "Карта идей" && (
+              {panel === "Idea Map" && (
                 <>
                   <p>
-                    {viewed?.name || "Страна не выбрана"} ·{" "}
-                    {preview ? "Только просмотр" : user.name}
+                    {viewed?.name || "No country selected"} ·{" "}
+                    {preview ? "View only" : user.name}
                   </p>
-                  {!country ? (
+                  {!viewed ? (
                     <button
                       className="publish"
-                      onClick={() => open("Карта мира")}
+                      onClick={() => open("World Map")}
                     >
-                      Выбрать страну
+                      Choose a country
                     </button>
                   ) : !topic ? (
                     <button
                       className="publish"
-                      onClick={() => open("Карта тем")}
+                      onClick={() => open("Topic Map")}
                     >
-                      Выбрать тему
+                      Choose a topic
                     </button>
+                  ) : guest || !country ? (
+                    <button className="publish" onClick={() => open(guest ? "Register" : "World Map")}>{guest ? "Register to participate" : "Choose a country"}</button>
                   ) : preview ? (
                     <button
                       className="underline"
                       onClick={() => setPreview(undefined)}
                     >
-                      Вернуться в свою страну · {country.name}
+                      Back to · {country.name}
                     </button>
                   ) : (
                     <form
@@ -689,18 +705,18 @@ export default function Home() {
                           }))
                         ) {
                           setDraft("");
-                          setNotice("Идея опубликована");
+                          setNotice("Idea published");
                         }
                       }}
                     >
                       <strong>{topic.name}</strong>
                       <label>
-                        Ваша идея
+                        Your idea
                         <textarea
                           required
                           rows={3}
                           maxLength={1200}
-                          placeholder="Что именно стоит сделать и кому это поможет?"
+                          placeholder="What should change and who would benefit?"
                           value={draft}
                           onChange={(e) => setDraft(e.target.value)}
                         />
@@ -709,7 +725,7 @@ export default function Home() {
                         className="publish"
                         disabled={!topic || !draft.trim()}
                       >
-                        Опубликовать
+                        Publish
                       </button>
                       <span role="status">{notice}</span>
                     </form>
@@ -721,12 +737,12 @@ export default function Home() {
                       </h3>
                       <button
                         className="underline"
-                        onClick={() => open("Карта тем")}
+                        onClick={() => open("Topic Map")}
                       >
-                        Сменить тему
+                        Change topic
                       </button>
                       {!ideas.length && (
-                        <p>В этой стране по выбранной теме пока нет идей.</p>
+                        <p>No ideas for this topic in this country yet.</p>
                       )}
                     </>
                   )}
@@ -743,7 +759,7 @@ export default function Home() {
                       <div
                         className="ballot"
                         role="group"
-                        aria-label="Голосование за идею"
+                        aria-label="Vote on this idea"
                         aria-live="polite"
                       >
                         {([1, -1] as const).map((choice) => {
@@ -756,7 +772,7 @@ export default function Home() {
                               data-choice={choice}
                               aria-pressed={selected}
                               disabled={
-                                selected ||
+                                guest || selected ||
                                 !!preview ||
                                 user.country !== i.country ||
                                 busy
@@ -766,7 +782,7 @@ export default function Home() {
                               }
                             >
                               <Icon aria-hidden="true" />
-                              {choice === 1 ? "За" : "Против"}
+                              {choice === 1 ? "For" : "Against"}
                               <b>
                                 {(choice === 1 ? i.positive : i.negative) ?? 0}
                               </b>
@@ -776,14 +792,13 @@ export default function Home() {
                       </div>
                       {preview ? (
                         <small>
-                          Голосовать могут только участники из этой страны.
+                          Only members from this country can vote.
                         </small>
                       ) : (
                         user.votes?.[i.id] && (
                           <small role="status">
-                            Ваш голос —{" "}
-                            {user.votes[i.id] === 1 ? "за" : "против"}. Его
-                            можно изменить.
+                            Your vote —{" "}
+                            {user.votes[i.id] === 1 ? "for" : "against"}. You can change your vote.
                           </small>
                         )
                       )}
