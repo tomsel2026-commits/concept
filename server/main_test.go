@@ -32,8 +32,14 @@ func TestIsolation(t *testing.T) {
 	defer db.Exec("DELETE FROM users WHERE owner_hash=$1", owner)
 	defer db.Exec("DELETE FROM ideas WHERE author IN (SELECT id FROM users WHERE owner_hash=$1)", owner)
 	var data struct {
-		Users []struct{ ID, Country, Occupation string }
-		Ideas []struct{ Body, Country string }
+		Users []struct {
+			ID, Country, Occupation string
+			Votes                   map[string]int
+		}
+		Ideas []struct {
+			ID, Body, Country  string
+			Positive, Negative int
+		}
 	}
 	call := func(key, body string, status int) {
 		t.Helper()
@@ -51,7 +57,7 @@ func TestIsolation(t *testing.T) {
 		}
 	}
 	call(token, `{"action":"load"}`, 200)
-	if len(data.Users) != 5 {
+	if len(data.Users) != 8 {
 		t.Fatal("missing profiles")
 	}
 	u := data.Users[0].ID
@@ -73,6 +79,28 @@ func TestIsolation(t *testing.T) {
 	call(token, `{"action":"load"}`, 200)
 	if data.Ideas[0].Country != "gp" || data.Ideas[0].Body != "example" {
 		t.Fatal("idea was not saved")
+	}
+	idea := data.Ideas[0].ID
+	vote := func(key string, slot, choice, status int) {
+		t.Helper()
+		call(key, fmt.Sprintf(`{"action":"vote","user":"%s","idea":"%s","choice":%d}`, data.Users[slot].ID, idea, choice), status)
+	}
+	vote(token, 4, 1, 400)
+	vote(token, 1, 0, 400)
+	vote(id()+id(), 1, 1, 400)
+	vote(token, 1, 1, 200)
+	vote(token, 1, 1, 200)
+	if data.Ideas[0].Positive != 1 || data.Ideas[0].Negative != 0 || data.Users[1].Votes[idea] != 1 {
+		t.Fatal("duplicate vote")
+	}
+	vote(token, 1, -1, 200)
+	vote(token, 0, 1, 200)
+	call(token, `{"action":"load"}`, 200)
+	if data.Ideas[0].Positive != 1 || data.Ideas[0].Negative != 1 || data.Users[1].Votes[idea] != -1 || data.Users[0].Votes[idea] != 1 {
+		t.Fatal("changed and independent votes")
+	}
+	if _, err = db.Exec("INSERT INTO votes VALUES($1,$2,'gp',1)", idea, data.Users[4].ID); err == nil {
+		t.Fatal("foreign vote accepted")
 	}
 	if _, err = db.Exec("INSERT INTO ideas(id,author,country,topic,body) VALUES($1,$2,'de',1,'invalid')", id(), u); err == nil {
 		t.Fatal("foreign country accepted")

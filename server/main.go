@@ -21,6 +21,8 @@ var schema string
 var db *sql.DB
 
 type request struct {
+	Idea                                                                       string
+	Choice                                                                     int
 	Action, User, Country, Body, Provider, Gender, Education, Race, Occupation string
 	Topic                                                                      int
 	Age                                                                        *int
@@ -58,7 +60,7 @@ func api(w http.ResponseWriter, r *http.Request) {
 	case "load":
 		_, e = tx.Exec("INSERT INTO users(id,owner_hash,slot,name) VALUES($1,$2,0,'Гость') ON CONFLICT DO NOTHING", id(), owner)
 		if e == nil {
-			_, e = tx.Exec("INSERT INTO users(id,owner_hash,slot,name,country) SELECT $1||id,$2,slot,name,country FROM users WHERE owner_hash='seed' ON CONFLICT DO NOTHING", id(), owner)
+			_, e = tx.Exec("INSERT INTO users(id,owner_hash,slot,name,country,topic) SELECT $1||id,$2,slot,name,country,topic FROM users WHERE owner_hash='seed' ON CONFLICT DO NOTHING", id(), owner)
 		}
 	case "country":
 		if !valid(q.Country, "us", "de", "jp", "gp") {
@@ -80,6 +82,15 @@ func api(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		result, e = tx.Exec("UPDATE users SET provider=nullif($1,''),age=$2,gender=nullif($3,''),education=nullif($4,''),race=nullif($5,''),occupation=nullif($6,'') WHERE id=$7 AND owner_hash=$8", q.Provider, q.Age, q.Gender, q.Education, q.Race, q.Occupation, q.User, owner)
+	case "vote":
+		if (q.Choice != 1 && q.Choice != -1) || q.Idea == "" || len(q.Idea) > 64 || strings.ContainsRune(q.Idea, 0) {
+			invalid()
+			return
+		}
+		result, e = tx.Exec(`INSERT INTO votes(idea,voter,country,choice)
+ SELECT i.id,u.id,i.country,$1 FROM ideas i JOIN users u ON u.country=i.country
+ WHERE i.id=$2 AND u.id=$3 AND u.owner_hash=$4
+ ON CONFLICT (idea,voter) DO UPDATE SET choice=excluded.choice`, q.Choice, q.Idea, q.User, owner)
 	case "idea":
 		q.Body = strings.TrimSpace(q.Body)
 		if q.Body == "" || utf8.RuneCountInString(q.Body) > 1200 || strings.ContainsRune(q.Body, 0) {
@@ -103,9 +114,13 @@ func api(w http.ResponseWriter, r *http.Request) {
 	}
 	var data []byte
 	e = tx.QueryRow(`SELECT json_build_object(
- 'users',(SELECT json_agg(u ORDER BY slot) FROM (SELECT id,slot,name,country,topic,provider,age,gender,education,race,occupation FROM users WHERE owner_hash=$1) u),
+ 'users',(SELECT json_agg(u ORDER BY slot) FROM (SELECT id,slot,name,country,topic,provider,age,gender,education,race,occupation,
+ coalesce((SELECT json_object_agg(idea,choice) FROM votes WHERE voter=users.id),'{}') AS votes FROM users WHERE owner_hash=$1) u),
  'topics',(SELECT json_agg(t ORDER BY id) FROM topics t),
- 'ideas',coalesce((SELECT json_agg(i) FROM (SELECT ideas.id,users.name,ideas.country,ideas.topic,body FROM ideas JOIN users ON users.id=author ORDER BY created_at DESC,ideas.id) i),'[]'))`, owner).Scan(&data)
+ 'ideas',coalesce((SELECT json_agg(i) FROM (SELECT ideas.id,users.name,ideas.country,ideas.topic,body,
+ coalesce(v.positive,0) AS positive,coalesce(v.negative,0) AS negative
+ FROM ideas JOIN users ON users.id=author
+ LEFT JOIN (SELECT idea,count(*) FILTER (WHERE choice=1) AS positive,count(*) FILTER (WHERE choice=-1) AS negative FROM votes GROUP BY idea) v ON v.idea=ideas.id ORDER BY created_at DESC,ideas.id) i),'[]'))`, owner).Scan(&data)
 	if e != nil {
 		failure(e)
 		return

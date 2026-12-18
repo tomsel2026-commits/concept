@@ -42,3 +42,21 @@ INSERT INTO ideas(id,author,country,topic,body) VALUES
  ('seed8','demo1','gp',6,'Организовать сбор рыболовных сетей на причалах для переработки.'),
  ('seed9','demo3','jp',5,'Показывать заполненность вагонов на табло станций до прибытия поезда.')
  ON CONFLICT DO NOTHING;
+
+-- A vote must reference an idea and a voter from the same country.
+CREATE UNIQUE INDEX IF NOT EXISTS ideas_id_country ON ideas(id,country);
+CREATE TABLE IF NOT EXISTS votes (
+ idea TEXT NOT NULL,
+ voter TEXT NOT NULL,
+ country TEXT NOT NULL,
+ choice SMALLINT NOT NULL CHECK(choice IN (-1,1)),
+ PRIMARY KEY (idea,voter),
+ FOREIGN KEY (idea,country) REFERENCES ideas(id,country) ON DELETE CASCADE,
+ FOREIGN KEY (voter,country) REFERENCES users(id,country) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS votes_by_voter ON votes(voter);
+INSERT INTO users(id,owner_hash,slot,name,country,topic) VALUES
+ ('demo5','seed',5,'Оливия','us',6),
+ ('demo6','seed',6,'Джеймс','us',6),
+ ('demo7','seed',7,'Эмма','us',6)
+ ON CONFLICT DO NOTHING;
