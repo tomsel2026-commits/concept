@@ -1,7 +1,7 @@
 "use client";
 
 import { themes, designs, Gallery, Scene, type Theme } from "./scenery";
-import { Palette } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Palette } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -44,6 +44,7 @@ type Panel =
   | "Аккаунты"
   | "Личная информация";
 type User = {
+  votes: Record<string, 1 | -1>;
   id: string;
   slot: number;
   name: string;
@@ -65,6 +66,8 @@ type Data = {
     country: Country["id"];
     topic: number;
     body: string;
+    positive: number;
+    negative: number;
   }[];
 };
 const details = {
@@ -737,6 +740,53 @@ export default function Home() {
                         {data.topics.find((t) => t.id === i.topic)?.name}
                       </small>
                       <p>{i.body}</p>
+                      <div
+                        className="ballot"
+                        role="group"
+                        aria-label="Голосование за идею"
+                        aria-live="polite"
+                      >
+                        {([1, -1] as const).map((choice) => {
+                          const selected = user.votes?.[i.id] === choice;
+                          const Icon = choice === 1 ? ThumbsUp : ThumbsDown;
+                          return (
+                            <button
+                              key={choice}
+                              type="button"
+                              data-choice={choice}
+                              aria-pressed={selected}
+                              disabled={
+                                selected ||
+                                !!preview ||
+                                user.country !== i.country ||
+                                busy
+                              }
+                              onClick={() =>
+                                request("vote", { idea: i.id, choice })
+                              }
+                            >
+                              <Icon aria-hidden="true" />
+                              {choice === 1 ? "За" : "Против"}
+                              <b>
+                                {(choice === 1 ? i.positive : i.negative) ?? 0}
+                              </b>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {preview ? (
+                        <small>
+                          Голосовать могут только участники из этой страны.
+                        </small>
+                      ) : (
+                        user.votes?.[i.id] && (
+                          <small role="status">
+                            Ваш голос —{" "}
+                            {user.votes[i.id] === 1 ? "за" : "против"}. Его
+                            можно изменить.
+                          </small>
+                        )
+                      )}
                     </article>
                   ))}
                 </>
@@ -748,4 +798,3 @@ export default function Home() {
     </div>
   );
 }
-
