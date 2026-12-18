@@ -59,10 +59,19 @@ export default function GoogleRegister() {
               headers: { "Content-Type": "application/json", "X-TIG": "1" },
               body: JSON.stringify({ credential }),
             });
-            if (!response.ok) throw Error();
+            if (!response.ok) {
+              const reason = (await response.text()).trim();
+              if (signal.aborted) return;
+              if (reason === "clock") setMessage("Your computer clock is behind Google. Sync the clock and try again.");
+              else if (reason === "keys") setMessage("The server could not load Google's signing keys. Please try again.");
+              else if (reason === "expired" || response.status === 400) setMessage("This sign-in request expired. Try again to start a new one.");
+              else if (response.status >= 500) setMessage("The server could not save your profile. Please try again.");
+              else setMessage("Google verification failed. Start a new sign-in request.");
+              return;
+            }
             location.reload();
           } catch {
-            if (!signal.aborted) setMessage("Sign-in failed or expired. Please try again.");
+            if (!signal.aborted) setMessage("Could not reach the local server. Please try again.");
           }
         },
       });
