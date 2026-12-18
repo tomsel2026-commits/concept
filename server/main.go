@@ -32,7 +32,7 @@ func id() string { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[
 func api(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	invalid := func() {
-		http.Error(w, "Проверьте страну, тему и заполненные поля.", 400)
+		http.Error(w, "Check your country, topic and form fields.", 400)
 	}
 	token, e := hex.DecodeString(r.Header.Get("X-Concept"))
 	if e != nil || len(token) != 32 || r.Method != "POST" {
@@ -41,6 +41,18 @@ func api(w http.ResponseWriter, r *http.Request) {
 	}
 	sum := sha256.Sum256(token)
 	owner := hex.EncodeToString(sum[:])
+	signed := false
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		var account string
+		err = db.QueryRow("SELECT owner_hash FROM tig_sessions WHERE token=$1 AND expires>now()", digest(c.Value)).Scan(&account)
+		if err == nil {
+			signed = true
+			owner = account
+		} else if err != sql.ErrNoRows {
+			w.WriteHeader(500)
+			return
+		}
+	}
 	var q request
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384))
 	d.DisallowUnknownFields()
@@ -48,7 +60,7 @@ func api(w http.ResponseWriter, r *http.Request) {
 		invalid()
 		return
 	}
-	failure := func(err error) { log.Print(err); http.Error(w, "Нет связи с базой данных.", 500) }
+	failure := func(err error) { log.Print(err); http.Error(w, "Database unavailable.", 500) }
 	tx, e := db.BeginTx(r.Context(), nil)
 	if e != nil {
 		failure(e)
@@ -56,9 +68,19 @@ func api(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var result sql.Result
+	if q.Action != "load" {
+		var allowed bool
+		if err := tx.QueryRow("SELECT EXISTS(SELECT 1 FROM users WHERE owner_hash=$1 AND id=$2 AND slot<>0)", owner, q.User).Scan(&allowed); err != nil || !allowed {
+			invalid()
+			return
+		}
+	}
 	switch q.Action {
 	case "load":
-		_, e = tx.Exec("INSERT INTO users(id,owner_hash,slot,name) VALUES($1,$2,0,'Гость') ON CONFLICT DO NOTHING", id(), owner)
+		if signed {
+			break
+		}
+		_, e = tx.Exec("INSERT INTO users(id,owner_hash,slot,name) VALUES($1,$2,0,'Guest') ON CONFLICT DO NOTHING", id(), owner)
 		if e == nil {
 			_, e = tx.Exec("INSERT INTO users(id,owner_hash,slot,name,country,topic) SELECT $1||id,$2,slot,name,country,topic FROM users WHERE owner_hash='seed' ON CONFLICT DO NOTHING", id(), owner)
 		}
@@ -80,6 +102,9 @@ func api(w http.ResponseWriter, r *http.Request) {
 				invalid()
 				return
 			}
+		}
+		if signed {
+			q.Provider = "Google"
 		}
 		result, e = tx.Exec("UPDATE users SET provider=nullif($1,''),age=$2,gender=nullif($3,''),education=nullif($4,''),race=nullif($5,''),occupation=nullif($6,'') WHERE id=$7 AND owner_hash=$8", q.Provider, q.Age, q.Gender, q.Education, q.Race, q.Occupation, q.User, owner)
 	case "vote":
@@ -149,6 +174,7 @@ func main() {
 	if _, e = db.Exec(schema); e != nil {
 		log.Fatal(e)
 	}
+	http.HandleFunc("/auth/", auth)
 	http.HandleFunc("/api.php", api)
 	http.Handle("/", http.FileServer(http.Dir("../out")))
 	log.Fatal(http.ListenAndServe("127.0.0.1:8787", nil))

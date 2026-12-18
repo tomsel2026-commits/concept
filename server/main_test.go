@@ -60,7 +60,11 @@ func TestIsolation(t *testing.T) {
 	if len(data.Users) != 8 {
 		t.Fatal("missing profiles")
 	}
-	u := data.Users[0].ID
+	call(token, `{"action":"country","country":"gp","user":"`+data.Users[0].ID+`"}`, 400)
+	if _, err = db.Exec("UPDATE users SET country=NULL WHERE id=$1", data.Users[2].ID); err != nil {
+		t.Fatal(err)
+	}
+	u := data.Users[2].ID
 	send := func(s string, c int) { t.Helper(); call(token, `{"user":"`+u+`",`+s+`}`, c) }
 	send(`"action":"topic","topic":99`, 400)
 	send(`"action":"topic","topic":1`, 200)
@@ -68,7 +72,7 @@ func TestIsolation(t *testing.T) {
 	send(`"action":"country","country":"gp"`, 200)
 	send(`"action":"country","country":"de"`, 400)
 	send(`"action":"profile","occupation":"test"`, 200)
-	if data.Users[0].Occupation != "test" {
+	if data.Users[2].Occupation != "test" {
 		t.Fatal("profile")
 	}
 	send(`"action":"profile","occupation":""`, 200)
@@ -94,9 +98,9 @@ func TestIsolation(t *testing.T) {
 		t.Fatal("duplicate vote")
 	}
 	vote(token, 1, -1, 200)
-	vote(token, 0, 1, 200)
+	vote(token, 2, 1, 200)
 	call(token, `{"action":"load"}`, 200)
-	if data.Ideas[0].Positive != 1 || data.Ideas[0].Negative != 1 || data.Users[1].Votes[idea] != -1 || data.Users[0].Votes[idea] != 1 {
+	if data.Ideas[0].Positive != 1 || data.Ideas[0].Negative != 1 || data.Users[1].Votes[idea] != -1 || data.Users[2].Votes[idea] != 1 {
 		t.Fatal("changed and independent votes")
 	}
 	if _, err = db.Exec("INSERT INTO votes VALUES($1,$2,'gp',1)", idea, data.Users[4].ID); err == nil {
